@@ -41,12 +41,12 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
+      {tab !== 'map' && <header>
         <h1>Phi Phi Hikes</h1>
         <p>{TRAILS.length} trails · Koh Phi Phi, Krabi</p>
-      </header>
+      </header>}
 
-      <main>
+      <main style={tab === 'map' ? { display: 'none' } : undefined}>
         {tab === 'trails' && (
           <>
             <input className="search" placeholder="Search trails or areas" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -61,7 +61,7 @@ export default function App() {
                 <option value="climb">Most climbing</option>
               </select>
             </div>
-            {list.map((t) => (
+            <div className="grid">{list.map((t) => (
               <article key={t.id} className="card" onClick={() => setOpen(t)}>
                 <div className="row">
                   <h2>{t.name}</h2>
@@ -72,7 +72,7 @@ export default function App() {
                 </p>
                 <p className="meta">{t.area}{done.includes(t.id) ? ' · ✓ Done' : ''}{saved.includes(t.id) ? ' · ♥ Saved' : ''}</p>
               </article>
-            ))}
+            ))}</div>
             {!list.length && <p className="empty">No trails match.</p>}
           </>
         )}
@@ -92,7 +92,6 @@ export default function App() {
           </>
         )}
 
-        {tab === 'map' && <MapView focus={focus} />}
 
         {tab === 'tips' && (
           <ul className="tips">
@@ -101,6 +100,8 @@ export default function App() {
           </ul>
         )}
       </main>
+
+      <MapView focus={focus} active={tab === 'map'} onClear={() => setFocus(null)} />
 
       <nav>
         {[['trails', 'Trails'], ['saved', 'Saved'], ['map', 'Map'], ['tips', 'Tips']].map(([k, label]) => (
