@@ -40,3 +40,17 @@ export const KW = {
   11080445: 'ton ?sai|laem ?tong|view ?point|ต้นไทร', 10419478: 'ton ?sai|loh ?dalum|dalum|ต้นไทร|ดาลัม',
   11080380: 'laem ?tong|tong|แหลมตง', 11080379: 'laem ?tong|tong|แหลมตง', 11080437: 'nui|นุ้ย|lana|โล๊ะลา|ลานา', 11080439: 'maya|losahmah|lo ?sama|มาหยา|ซะมะ',
 }
+
+// Start/end landmarks (name patterns) used to find a route along OSM paths
+export const ROUTES = {
+  10321003: { from: 'ต้นไทร|ton ?sai', to: 'view ?point ?1' },
+  11153255: { from: 'ต้นไทร|ton ?sai', to: 'view ?point ?1' },
+  11503159: { from: 'ดาลัม|dalum', to: 'view ?point ?2' },
+  11020472: { from: 'หาดยาว|hat ?yao|haad ?yao|long ?beach', to: 'view ?point ?3' },
+  11080365: { from: 'ต้นไทร|ton ?sai', to: 'แหลมตง|laem ?tong' },
+  11080368: { from: 'ต้นไทร|ton ?sai', to: 'แหลมตง|laem ?tong' },
+  11080372: { from: 'ต้นไทร|ton ?sai', to: 'แหลมตง|laem ?tong' },
+  11080369: { from: 'ต้นไทร|ton ?sai', to: 'รันที|รันตี|ran ?tee|rantee' },
+  11080447: { from: 'ปากน้ำ|phak ?nam', to: 'รันที|รันตี|ran ?tee|rantee' },
+  11080437: { from: 'โล๊ะลา|โละลา|ลานา|lana', to: 'นุ้ย|nui' },
+}

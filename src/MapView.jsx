@@ -3,7 +3,7 @@ import L from 'leaflet'
 import iconUrl from 'leaflet/dist/images/marker-icon.png'
 import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png'
-import { TON_SAI, KW } from './trails.js'
+import { TON_SAI, KW, ROUTES } from './trails.js'
 
 L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl })
 
@@ -20,6 +20,83 @@ const dist = (a, b) => {
   const dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2
   return 2 * R * Math.asin(Math.sqrt(h))
+}
+
+
+const WALKABLE = ['path', 'footway', 'steps', 'track', 'pedestrian', 'service', 'residential', 'unclassified', 'tertiary', 'living_street']
+
+function buildGraph(data) {
+  const idx = new Map(), pts = [], adj = []
+  const id = (p) => {
+    const k = p[0].toFixed(6) + ',' + p[1].toFixed(6)
+    let i = idx.get(k)
+    if (i === undefined) { i = pts.length; idx.set(k, i); pts.push(p); adj.push([]) }
+    return i
+  }
+  for (const w of data.ways) {
+    if (!WALKABLE.includes(w.hw) || w.pts.length < 2) continue
+    let prev = id(w.pts[0])
+    for (let j = 1; j < w.pts.length; j++) {
+      const cur = id(w.pts[j])
+      if (cur !== prev) { const d = dist(pts[prev], pts[cur]); adj[prev].push([cur, d]); adj[cur].push([prev, d]) }
+      prev = cur
+    }
+  }
+  return { pts, adj }
+}
+
+function nearestV(g, p) {
+  let best = -1, bd = Infinity
+  for (let i = 0; i < g.pts.length; i++) { const d = dist(g.pts[i], p); if (d < bd) { bd = d; best = i } }
+  return bd < 600 ? best : -1
+}
+
+function dijkstra(g, src) {
+  const n = g.pts.length
+  const D = new Float64Array(n).fill(Infinity), P = new Int32Array(n).fill(-1)
+  const heap = [[0, src]]
+  D[src] = 0
+  const push = (x) => { heap.push(x); let i = heap.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q } }
+  const pop = () => {
+    const top = heap[0], last = heap.pop()
+    if (heap.length) {
+      heap[0] = last
+      let i = 0
+      for (;;) { let l = 2 * i + 1, r = l + 1, m = i
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r
+        if (m === i) break
+        ;[heap[m], heap[i]] = [heap[i], heap[m]]; i = m }
+    }
+    return top
+  }
+  while (heap.length) {
+    const [d, u] = pop()
+    if (d > D[u]) continue
+    for (const [v, w] of g.adj[u]) if (d + w < D[v]) { D[v] = d + w; P[v] = u; push([D[v], v]) }
+  }
+  return { D, P }
+}
+
+function findRoute(g, data, def) {
+  const pick = (rx) => { const re = new RegExp(rx, 'i'); return data.nodes.filter((n) => re.test(n.alt || n.name)).slice(0, 6) }
+  const froms = pick(def.from), tos = pick(def.to)
+  let best = null
+  for (const f of froms) {
+    const fv = nearestV(g, [f.lat, f.lon])
+    if (fv < 0) continue
+    const { D, P } = dijkstra(g, fv)
+    for (const t of tos) {
+      const tv = nearestV(g, [t.lat, t.lon])
+      if (tv < 0 || !isFinite(D[tv]) || tv === fv) continue
+      if (!best || D[tv] < best.d) {
+        const line = []
+        for (let v = tv; v !== -1; v = P[v]) line.push(g.pts[v])
+        best = { d: D[tv], line: line.reverse(), from: f, to: t }
+      }
+    }
+  }
+  return best
 }
 
 async function fetchOsm() {
@@ -49,6 +126,8 @@ export default function MapView({ focus, active, onClear }) {
   const pathLayer = useRef(null)
   const markLayer = useRef(null)
   const focusLayer = useRef(null)
+  const routeLayer = useRef(null)
+  const graph = useRef(null)
   const trackLayer = useRef(null)
   const watchId = useRef(null)
   const track = useRef([])
@@ -71,6 +150,7 @@ export default function MapView({ focus, active, onClear }) {
     pathLayer.current = L.layerGroup().addTo(m)
     markLayer.current = L.layerGroup().addTo(m)
     focusLayer.current = L.layerGroup().addTo(m)
+    routeLayer.current = L.layerGroup().addTo(m)
     trackLayer.current = L.polyline([], { color: '#dc2626', weight: 4 }).addTo(m)
     load(false)
     return () => { stop(); m.remove() }
@@ -85,7 +165,7 @@ export default function MapView({ focus, active, onClear }) {
     return () => clearTimeout(t)
   }, [active, focus, loaded])
 
-  useEffect(() => { if (!focus) focusLayer.current?.clearLayers() }, [focus])
+  useEffect(() => { if (!focus) { focusLayer.current?.clearLayers(); routeLayer.current?.clearLayers() } }, [focus])
 
   useEffect(() => {
     if (!map.current) return
@@ -98,7 +178,7 @@ export default function MapView({ focus, active, onClear }) {
     try { if (!force) data = JSON.parse(localStorage.getItem(CACHE)) } catch {}
     if (data) setStatus('Paths loaded from your phone (saved).')
     else {
-      setStatus('Loading paths from OpenStreetMap…')
+      setStatus('Loading paths from OpenStreetMap… (can take up to a minute)')
       try {
         data = await fetchOsm()
         try { localStorage.setItem(CACHE, JSON.stringify(data)) } catch {}
@@ -108,6 +188,7 @@ export default function MapView({ focus, active, onClear }) {
       }
     }
     osm.current = data
+    graph.current = buildGraph(data)
     pathLayer.current.clearLayers()
     markLayer.current.clearLayers()
     data.ways.forEach((w) => {
@@ -124,6 +205,16 @@ export default function MapView({ focus, active, onClear }) {
     const data = osm.current
     if (!focus || !data) return
     focusLayer.current.clearLayers()
+    routeLayer.current.clearLayers()
+    const def = ROUTES[focus.id]
+    const r = def && graph.current ? findRoute(graph.current, data, def) : null
+    if (r) {
+      L.polyline(r.line, { color: '#ea580c', weight: 6, opacity: 0.9 }).addTo(routeLayer.current)
+      L.marker([r.from.lat, r.from.lon]).addTo(routeLayer.current).bindPopup('Start: ' + r.from.name).openPopup()
+      L.marker([r.to.lat, r.to.lon]).addTo(routeLayer.current).bindPopup('End: ' + r.to.name)
+      map.current.fitBounds(L.latLngBounds(r.line).pad(0.25), { maxZoom: 17, animate: false })
+      return setMsg(`Orange line = route along mapped paths, about ${(r.d / 1000).toFixed(1)} km (AllTrails: ${focus.km} km). Check signs on the ground.`)
+    }
     let hits = []
     for (const a of (KW[focus.id] || focus.name).split('|')) {
       const re = new RegExp(a, 'i')
