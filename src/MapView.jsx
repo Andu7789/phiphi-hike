@@ -3,7 +3,7 @@ import L from 'leaflet'
 import iconUrl from 'leaflet/dist/images/marker-icon.png'
 import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png'
-import { TON_SAI, KW, ROUTES } from './trails.js'
+import { TON_SAI, ROUTES } from './trails.js'
 
 L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl })
 
@@ -233,12 +233,7 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
     for (const t of propsRef.current.trails || []) {
       const def = ROUTES[t.id]
       const r = def && graph.current ? findRoute(graph.current, data, def) : null
-      if (r) { add(r.from, t, 'start'); add(r.to, t, 'end'); continue }
-      for (const a of (KW[t.id] || t.name).split('|')) {
-        const re = new RegExp(a, 'i')
-        const hit = data.nodes.find((n) => re.test(n.alt || n.name))
-        if (hit) { add(hit, t, 'place'); break }
-      }
+      if (r) { add(r.from, t, 'start'); add(r.to, t, 'end') }
     }
     const pts = []
     groups.forEach((g) => {
@@ -275,18 +270,7 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
       map.current.fitBounds(L.latLngBounds(r.line).pad(0.25), { maxZoom: 17, animate: false })
       return setMsg(`Orange line = route along mapped paths, about ${(r.d / 1000).toFixed(1)} km (AllTrails: ${focus.km} km). Check signs on the ground.`)
     }
-    let hits = []
-    for (const a of (KW[focus.id] || focus.name).split('|')) {
-      const re = new RegExp(a, 'i')
-      hits = data.nodes.filter((n) => re.test(n.alt || n.name))
-      if (hits.length) break
-    }
-    if (!hits.length) return setMsg(`No named place for "${focus.name}" in OpenStreetMap. Use the green paths and your GPS dot.`)
-    hits.forEach((n) => L.marker([n.lat, n.lon]).addTo(focusLayer.current).bindPopup(n.name))
-    const pts = hits.map((n) => [n.lat, n.lon])
-    if (pts.length === 1) map.current.setView(pts[0], 17, { animate: false })
-    else map.current.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 17, animate: false })
-    setMsg(`Look for: ${[...new Set(hits.map((n) => n.name))].slice(0, 4).join(', ')}`)
+    setMsg('No route could be found for this trail in the map data.')
   }
 
   function nearestPath(p) {

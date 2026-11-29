@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react'
-import { TRAILS, TIPS } from './trails.js'
+import { TRAILS, TIPS, ROUTES } from './trails.js'
 import MapView from './MapView.jsx'
 
 const LEVELS = ['All', 'Easy', 'Moderate', 'Hard']
@@ -128,9 +128,9 @@ export default function App() {
             <div className="actions">
               <button onClick={() => toggle(saved, setSaved, open.id)}>{saved.includes(open.id) ? '♥ Saved' : '♡ Save'}</button>
               <button onClick={() => toggle(done, setDone, open.id)}>{done.includes(open.id) ? '✓ Done' : 'Mark done'}</button>
-              <button onClick={() => { setFocus(open); setOpen(null); setTab('map') }}>Show on map</button>
+              {ROUTES[open.id] ? <button onClick={() => { setFocus(open); setOpen(null); setTab('map') }}>Show route on map</button> : <span className="noroute">No route available on the map</span>}
             </div>
-            <p className="meta">Map shows OpenStreetMap paths and your live position. Follow the dotted green paths.</p>
+            <p className="meta">Routes are worked out from OpenStreetMap footpaths, not AllTrails' exact track. Follow signs on the ground.</p>
           </div>
         </div>
       )}
