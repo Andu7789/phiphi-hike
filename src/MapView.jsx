@@ -119,7 +119,7 @@ async function fetchOsm() {
   throw new Error('Could not reach OpenStreetMap data.')
 }
 
-export default function MapView({ focus, active, onClear }) {
+export default function MapView({ focus, active, onClear, trails, onPick }) {
   const el = useRef(null)
   const map = useRef(null)
   const me = useRef(null)
@@ -127,6 +127,11 @@ export default function MapView({ focus, active, onClear }) {
   const markLayer = useRef(null)
   const focusLayer = useRef(null)
   const routeLayer = useRef(null)
+  const trailLayer = useRef(null)
+  const pinBounds = useRef(null)
+  const fitted = useRef(false)
+  const propsRef = useRef({})
+  propsRef.current = { trails, onPick }
   const graph = useRef(null)
   const trackLayer = useRef(null)
   const watchId = useRef(null)
@@ -151,6 +156,7 @@ export default function MapView({ focus, active, onClear }) {
     markLayer.current = L.layerGroup().addTo(m)
     focusLayer.current = L.layerGroup().addTo(m)
     routeLayer.current = L.layerGroup().addTo(m)
+    trailLayer.current = L.layerGroup().addTo(m)
     trackLayer.current = L.polyline([], { color: '#dc2626', weight: 4 }).addTo(m)
     load(false)
     return () => { stop(); m.remove() }
@@ -160,10 +166,21 @@ export default function MapView({ focus, active, onClear }) {
     if (!active) return
     const t = setTimeout(() => {
       map.current.invalidateSize()
-      if (loaded) showFocus()
+      if (!loaded) return
+      if (focus) showFocus()
+      else if (pinBounds.current && !fitted.current) {
+        fitted.current = true
+        map.current.fitBounds(pinBounds.current.pad(0.2), { maxZoom: 16, animate: false })
+      }
     }, 250)
     return () => clearTimeout(t)
   }, [active, focus, loaded])
+
+  useEffect(() => {
+    if (!map.current || !trailLayer.current) return
+    if (focus) trailLayer.current.remove()
+    else trailLayer.current.addTo(map.current)
+  }, [focus, loaded])
 
   useEffect(() => { if (!focus) { focusLayer.current?.clearLayers(); routeLayer.current?.clearLayers() } }, [focus])
 
@@ -189,6 +206,7 @@ export default function MapView({ focus, active, onClear }) {
     }
     osm.current = data
     graph.current = buildGraph(data)
+    drawTrailPins(data)
     pathLayer.current.clearLayers()
     markLayer.current.clearLayers()
     data.ways.forEach((w) => {
@@ -199,6 +217,48 @@ export default function MapView({ focus, active, onClear }) {
       L.circleMarker([n.lat, n.lon], { radius: 5, color: '#92400e', fillOpacity: 0.8 }).addTo(markLayer.current).bindTooltip(n.name)
     )
     setLoaded(true)
+  }
+
+  function drawTrailPins(data) {
+    const layer = trailLayer.current
+    layer.clearLayers()
+    const groups = new Map()
+    const add = (n, t, role) => {
+      const k = n.lat.toFixed(4) + ',' + n.lon.toFixed(4)
+      let g = groups.get(k)
+      if (!g) { g = { lat: n.lat, lon: n.lon, label: n.name || 'Trail point', roles: new Set(), trails: [] }; groups.set(k, g) }
+      g.roles.add(role)
+      if (!g.trails.includes(t)) g.trails.push(t)
+    }
+    for (const t of propsRef.current.trails || []) {
+      const def = ROUTES[t.id]
+      const r = def && graph.current ? findRoute(graph.current, data, def) : null
+      if (r) { add(r.from, t, 'start'); add(r.to, t, 'end'); continue }
+      for (const a of (KW[t.id] || t.name).split('|')) {
+        const re = new RegExp(a, 'i')
+        const hit = data.nodes.find((n) => re.test(n.alt || n.name))
+        if (hit) { add(hit, t, 'place'); break }
+      }
+    }
+    const pts = []
+    groups.forEach((g) => {
+      const color = g.roles.has('start') ? '#16a34a' : g.roles.has('end') ? '#dc2626' : '#2563eb'
+      const icon = L.divIcon({ className: 'pin', html: `<span style="background:${color}">${g.trails.length}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] })
+      const div = document.createElement('div')
+      div.className = 'pp-pop'
+      const h = document.createElement('b')
+      h.textContent = g.label
+      div.append(h)
+      g.trails.forEach((t) => {
+        const b = document.createElement('button')
+        b.textContent = `${t.name} · ${t.km} km · ${t.difficulty}`
+        b.onclick = () => { map.current.closePopup(); propsRef.current.onPick?.(t) }
+        div.append(b)
+      })
+      L.marker([g.lat, g.lon], { icon }).addTo(layer).bindPopup(div)
+      pts.push([g.lat, g.lon])
+    })
+    pinBounds.current = pts.length ? L.latLngBounds(pts) : null
   }
 
   function showFocus() {
@@ -270,6 +330,7 @@ export default function MapView({ focus, active, onClear }) {
   return (
     <div className="mapfull" style={{ display: active ? 'block' : 'none' }}>
       <div ref={el} className="mapfill" />
+      {!focus && loaded && <div className="chip-top hint">Tap a pin: green = start, red = end, number = trails</div>}
       {focus && (
         <div className="chip-top">
           <span>{focus.name}</span>

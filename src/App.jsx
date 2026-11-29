@@ -101,7 +101,7 @@ export default function App() {
         )}
       </main>
 
-      <MapView focus={focus} active={tab === 'map'} onClear={() => setFocus(null)} />
+      <MapView focus={focus} active={tab === 'map'} onClear={() => setFocus(null)} trails={TRAILS} onPick={(t) => setFocus(t)} />
 
       <nav>
         {[['trails', 'Trails'], ['saved', 'Saved'], ['map', 'Map'], ['tips', 'Tips']].map(([k, label]) => (
