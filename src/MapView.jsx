@@ -48,7 +48,7 @@ function buildGraph(data) {
 function nearestV(g, p) {
   let best = -1, bd = Infinity
   for (let i = 0; i < g.pts.length; i++) { const d = dist(g.pts[i], p); if (d < bd) { bd = d; best = i } }
-  return bd < 600 ? best : -1
+  return bd < 250 ? best : -1
 }
 
 function dijkstra(g, src) {
@@ -92,7 +92,7 @@ function findRoute(g, data, def) {
       if (!best || D[tv] < best.d) {
         const line = []
         for (let v = tv; v !== -1; v = P[v]) line.push(g.pts[v])
-        best = { d: D[tv], line: line.reverse(), from: f, to: t }
+        best = { d: D[tv], line: line.reverse(), from: { name: f.name, lat: g.pts[fv][0], lon: g.pts[fv][1] }, to: { name: t.name, lat: g.pts[tv][0], lon: g.pts[tv][1] } }
       }
     }
   }
