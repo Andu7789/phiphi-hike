@@ -1,5 +1,5 @@
-const SHELL = 'pp-shell-v2'
-const TILES = 'pp-tiles-v1'
+const SHELL = 'pp-shell-v3'
+const TILES = 'pp-tiles-v2'
 let puts = 0
 
 self.addEventListener('install', (e) => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
-  if (url.hostname.endsWith('basemaps.cartocdn.com')) {
+  if (url.hostname.endsWith('tile.openstreetmap.org')) {
     e.respondWith(
       caches.open(TILES).then(async (c) => {
         const hit = await c.match(req)

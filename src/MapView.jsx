@@ -10,8 +10,8 @@ L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl })
 const BBOX = '7.64,98.72,7.84,98.82'
 const Q = `[out:json][timeout:30];(way["highway"~"^(path|footway|track|steps|pedestrian|service|residential|unclassified|tertiary|living_street)$"](${BBOX});node["tourism"="viewpoint"](${BBOX});node["natural"~"^(beach|bay|peak|cape)$"](${BBOX});node["place"~"^(village|hamlet|locality|island|islet)$"](${BBOX}););out geom;`
 const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
-const CACHE = 'pp-osm-v1'
-const TILE = 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'
+const CACHE = 'pp-osm-v2'
+const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const FOOT = ['path', 'footway', 'steps']
 const WALK = ['path', 'footway', 'steps', 'track']
 
@@ -30,38 +30,16 @@ async function fetchOsm() {
       const j = await r.json()
       const ways = [], nodes = []
       for (const e of j.elements) {
-        const name = e.tags?.name || e.tags?.['name:en'] || ''
-        if (e.type === 'way' && e.geometry) ways.push({ name, hw: e.tags.highway, pts: e.geometry.map((g) => [g.lat, g.lon]) })
-        else if (e.type === 'node') nodes.push({ name, kind: e.tags.tourism || e.tags.natural || e.tags.place, lat: e.lat, lon: e.lon })
+        const t = e.tags || {}
+        const name = t['name:en'] || t.name || ''
+        const alt = [t.name, t['name:en'], t['name:th'], t.int_name, t.alt_name, t['name:latin']].filter(Boolean).join(' ')
+        if (e.type === 'way' && e.geometry) ways.push({ name, alt, hw: e.tags.highway, pts: e.geometry.map((g) => [g.lat, g.lon]) })
+        else if (e.type === 'node') nodes.push({ name, alt, kind: e.tags.tourism || e.tags.natural || e.tags.place, lat: e.lat, lon: e.lon })
       }
       return { ways, nodes, at: Date.now() }
     } catch {}
   }
   throw new Error('Could not reach OpenStreetMap data.')
-}
-
-const tileXY = (lat, lon, z) => {
-  const n = 2 ** z, r = (lat * Math.PI) / 180
-  return [Math.floor(((lon + 180) / 360) * n), Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n)]
-}
-
-async function downloadTiles(onProgress) {
-  const urls = []
-  for (let z = 12; z <= 16; z++) {
-    const [x0, y0] = tileXY(7.84, 98.72, z)
-    const [x1, y1] = tileXY(7.64, 98.82, z)
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urls.push(TILE.replace('{z}', z).replace('{x}', x).replace('{y}', y))
-  }
-  let i = 0
-  const worker = async () => {
-    while (i < urls.length) {
-      const u = urls[i++]
-      try { await fetch(u, { mode: 'no-cors' }) } catch {}
-      onProgress(i, urls.length)
-    }
-  }
-  await Promise.all(Array.from({ length: 6 }, worker))
-  return urls.length
 }
 
 export default function MapView({ focus, active, onClear }) {
@@ -83,14 +61,13 @@ export default function MapView({ focus, active, onClear }) {
   const [status, setStatus] = useState('')
   const [following, setFollowing] = useState(true)
   const [showPaths, setShowPaths] = useState(true)
-  const [dl, setDl] = useState('')
 
   useEffect(() => {
     const m = L.map(el.current, { zoomControl: false }).setView(TON_SAI, 14)
     map.current = m
     window.__map = m
     L.control.zoom({ position: 'topright' }).addTo(m)
-    L.tileLayer(TILE, { maxZoom: 18, attribution: '© OpenStreetMap contributors © CARTO' }).addTo(m)
+    L.tileLayer(TILE, { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(m)
     pathLayer.current = L.layerGroup().addTo(m)
     markLayer.current = L.layerGroup().addTo(m)
     focusLayer.current = L.layerGroup().addTo(m)
@@ -150,7 +127,7 @@ export default function MapView({ focus, active, onClear }) {
     let hits = []
     for (const a of (KW[focus.id] || focus.name).split('|')) {
       const re = new RegExp(a, 'i')
-      hits = data.nodes.filter((n) => re.test(n.name))
+      hits = data.nodes.filter((n) => re.test(n.alt || n.name))
       if (hits.length) break
     }
     if (!hits.length) return setMsg(`No named place for "${focus.name}" in OpenStreetMap. Use the green paths and your GPS dot.`)
@@ -199,13 +176,6 @@ export default function MapView({ focus, active, onClear }) {
     setRecording(false)
   }
 
-  async function saveOffline() {
-    if (!navigator.serviceWorker?.controller) return setDl('Reload the app once, then try again.')
-    setDl('Starting…')
-    const n = await downloadTiles((i, total) => setDl(`Saving map ${Math.round((i / total) * 100)}%`))
-    setDl(`Map saved for offline use (${n} tiles).`)
-  }
-
   return (
     <div className="mapfull" style={{ display: active ? 'block' : 'none' }}>
       <div ref={el} className="mapfill" />
@@ -222,10 +192,9 @@ export default function MapView({ focus, active, onClear }) {
           <button onClick={recording ? stop : start}>{recording ? '■ Stop' : '● Record'}</button>
         </div>
         <p className="meta"><b>{msg}</b>{recording || km ? ` Recorded ${km.toFixed(2)} km.` : ''}</p>
-        <p className="meta">{status} {dl}</p>
+        <p className="meta">{status} Map areas you view are kept for offline use.</p>
         <div className="maptools small">
           <button onClick={() => setShowPaths(!showPaths)}>{showPaths ? 'Hide paths' : 'Show paths'}</button>
-          <button onClick={saveOffline}>Save map offline</button>
           <button onClick={() => load(true)}>Refresh paths</button>
         </div>
       </div>

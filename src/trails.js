@@ -33,10 +33,10 @@ export const TON_SAI = [7.7407, 98.7784]
 
 // Name patterns used to find each trail's start/landmarks in OpenStreetMap
 export const KW = {
-  10321003: 'view ?point|ton ?sai', 11153255: 'view ?point|ton ?sai', 11503159: 'view ?point|dalum',
-  11020472: 'hat ?yao|long beach|haad ?yao|view ?point', 10586268: 'lana|view ?point',
-  11080365: 'ton ?sai|laem ?tong', 11080368: 'ton ?sai|laem ?tong', 11080372: 'ton ?sai|laem ?tong|tong',
-  11080369: 'ton ?sai|ran ?tee|rantee|ranti', 11080447: 'phak ?nam|ran ?tee|rantee|view ?point',
-  11080445: 'ton ?sai|laem ?tong|view ?point', 10419478: 'ton ?sai|loh ?dalum|dalum',
-  11080380: 'laem ?tong|tong', 11080379: 'laem ?tong|tong', 11080437: 'lana|nui', 11080439: 'maya|losahmah|lo ?sama',
+  10321003: 'view ?point|ton ?sai|ต้นไทร', 11153255: 'view ?point|ton ?sai|ต้นไทร', 11503159: 'view ?point|dalum|ดาลัม',
+  11020472: 'hat ?yao|long beach|haad ?yao|view ?point|หาดยาว', 10586268: 'lana|โล๊ะลา|โละลา|ลานา|view ?point',
+  11080365: 'ton ?sai|laem ?tong|ต้นไทร|แหลมตง', 11080368: 'ton ?sai|laem ?tong|ต้นไทร|แหลมตง', 11080372: 'ton ?sai|laem ?tong|tong|แหลมตง|ต้นไทร',
+  11080369: 'ton ?sai|ran ?tee|rantee|ranti|รันที|รันตี|ต้นไทร', 11080447: 'phak ?nam|ปากน้ำ|ran ?tee|รันที|รันตี|view ?point',
+  11080445: 'ton ?sai|laem ?tong|view ?point|ต้นไทร', 10419478: 'ton ?sai|loh ?dalum|dalum|ต้นไทร|ดาลัม',
+  11080380: 'laem ?tong|tong|แหลมตง', 11080379: 'laem ?tong|tong|แหลมตง', 11080437: 'nui|นุ้ย|lana|โล๊ะลา|ลานา', 11080439: 'maya|losahmah|lo ?sama|มาหยา|ซะมะ',
 }
