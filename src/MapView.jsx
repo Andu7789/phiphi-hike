@@ -43,6 +43,7 @@ export default function MapView({ focus }) {
   const me = useRef(null)
   const pathLayer = useRef(null)
   const markLayer = useRef(null)
+  const focusLayer = useRef(null)
   const trackLayer = useRef(null)
   const watchId = useRef(null)
   const track = useRef([])
@@ -59,6 +60,7 @@ export default function MapView({ focus }) {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map.current)
     pathLayer.current = L.layerGroup().addTo(map.current)
     markLayer.current = L.layerGroup().addTo(map.current)
+    focusLayer.current = L.layerGroup().addTo(map.current)
     trackLayer.current = L.polyline([], { color: '#dc2626', weight: 4 }).addTo(map.current)
     load(false)
     return () => { stop(); map.current.remove() }
@@ -95,13 +97,21 @@ export default function MapView({ focus }) {
   function showFocus() {
     const data = osm.current
     if (!focus || !data) return
-    const re = new RegExp(KW[focus.id] || focus.name, 'i')
-    const hits = data.nodes.filter((n) => re.test(n.name))
-    if (!hits.length) return setMsg(`No named place for "${focus.name}" in OpenStreetMap. Use the dotted green paths and your GPS dot.`)
+    map.current.invalidateSize()
+    focusLayer.current.clearLayers()
+    // try each name pattern in priority order; use the first that matches something
+    let hits = []
+    for (const a of (KW[focus.id] || focus.name).split('|')) {
+      const re = new RegExp(a, 'i')
+      hits = data.nodes.filter((n) => re.test(n.name))
+      if (hits.length) break
+    }
+    if (!hits.length) return setMsg(`No named place for "${focus.name}" in OpenStreetMap. Use the green paths and your GPS dot.`)
+    hits.forEach((n) => L.marker([n.lat, n.lon]).addTo(focusLayer.current).bindPopup(n.name))
     const pts = hits.map((n) => [n.lat, n.lon])
-    hits.forEach((n) => L.marker([n.lat, n.lon]).addTo(markLayer.current).bindPopup(n.name))
-    map.current.fitBounds(L.latLngBounds(pts).pad(0.4), { maxZoom: 16 })
-    setMsg(`${focus.name}: look for ${[...new Set(hits.map((n) => n.name))].slice(0, 3).join(', ')}.`)
+    if (pts.length === 1) map.current.setView(pts[0], 17)
+    else map.current.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 17 })
+    setMsg(`${focus.name}: look for ${[...new Set(hits.map((n) => n.name))].slice(0, 4).join(', ')}.`)
   }
 
   function nearestPath(p) {
