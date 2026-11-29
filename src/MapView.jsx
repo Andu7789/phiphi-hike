@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
+import iconUrl from 'leaflet/dist/images/marker-icon.png'
+import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
+import shadowUrl from 'leaflet/dist/images/marker-shadow.png'
+
+L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl })
 import { TON_SAI, KW } from './trails.js'
 
 const BBOX = '7.64,98.72,7.84,98.82'
@@ -79,7 +84,7 @@ export default function MapView({ focus }) {
     pathLayer.current.clearLayers()
     data.ways.forEach((w) => {
       const trail = ['path', 'footway', 'steps', 'track'].includes(w.hw)
-      L.polyline(w.pts, { color: trail ? '#0f766e' : '#9aa5a1', weight: trail ? 4 : 2, dashArray: w.hw === 'path' ? '6 4' : null }).addTo(pathLayer.current)
+      L.polyline(w.pts, { color: trail ? '#0f766e' : '#9aa5a1', opacity: 0.9, weight: trail ? 2.5 : 1.5, dashArray: w.hw === 'path' ? '6 4' : null }).addTo(pathLayer.current)
     })
     data.nodes.filter((n) => n.name && ['viewpoint', 'beach', 'bay', 'peak'].includes(n.kind)).forEach((n) =>
       L.circleMarker([n.lat, n.lon], { radius: 5, color: '#92400e', fillOpacity: 0.8 }).addTo(markLayer.current).bindTooltip(n.name)
