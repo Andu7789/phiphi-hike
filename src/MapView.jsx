@@ -136,6 +136,7 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
   const trackLayer = useRef(null)
   const watchId = useRef(null)
   const track = useRef([])
+  const rec = useRef(false)
   const osm = useRef(null)
   const follow = useRef(false)
   const lastPos = useRef(null)
@@ -295,7 +296,7 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
     const d = nearestPath(p)
     if (isFinite(d)) setMsg(d < 30 ? 'You are on a path.' : `${Math.round(d)} m from the nearest path.`)
     const t = track.current
-    if (watchId.current !== null && (!t.length || dist(t[t.length - 1], p) > 5)) {
+    if (rec.current && (!t.length || dist(t[t.length - 1], p) > 5)) {
       if (t.length) setKm((k) => k + dist(t[t.length - 1], p) / 1000)
       t.push(p)
       trackLayer.current.setLatLngs(t)
@@ -317,10 +318,9 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
     if (follow.current) goMe()
   }
 
-  function start() { track.current = []; setKm(0); setRecording(true); startWatch() }
+  function start() { track.current = []; trackLayer.current.setLatLngs([]); rec.current = true; setKm(0); setRecording(true); startWatch() }
   function stop() {
-    if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current)
-    watchId.current = null
+    rec.current = false
     setRecording(false)
   }
 
