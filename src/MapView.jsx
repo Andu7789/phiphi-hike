@@ -137,13 +137,14 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
   const watchId = useRef(null)
   const track = useRef([])
   const osm = useRef(null)
-  const follow = useRef(true)
+  const follow = useRef(false)
+  const lastPos = useRef(null)
   const [loaded, setLoaded] = useState(false)
   const [recording, setRecording] = useState(false)
   const [km, setKm] = useState(0)
   const [msg, setMsg] = useState('')
   const [status, setStatus] = useState('')
-  const [following, setFollowing] = useState(true)
+  const [following, setFollowing] = useState(false)
   const [showPaths, setShowPaths] = useState(true)
 
   useEffect(() => {
@@ -151,6 +152,7 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
     map.current = m
     window.__map = m
     L.control.zoom({ position: 'topright' }).addTo(m)
+    m.on('dragstart', () => { follow.current = false; setFollowing(false) })
     L.tileLayer(TILE, { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(m)
     pathLayer.current = L.layerGroup().addTo(m)
     markLayer.current = L.layerGroup().addTo(m)
@@ -284,6 +286,7 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
 
   function onPos(pos) {
     const p = [pos.coords.latitude, pos.coords.longitude]
+    lastPos.current = p
     if (!me.current) {
       me.current = L.circleMarker(p, { radius: 8, color: '#2563eb', fillOpacity: 0.9 }).addTo(map.current)
       map.current.setView(p, Math.max(map.current.getZoom(), 16), { animate: false })
@@ -304,6 +307,16 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
     if (watchId.current !== null) return
     watchId.current = navigator.geolocation.watchPosition(onPos, (e) => setMsg(e.message), { enableHighAccuracy: true })
   }
+  function goMe() {
+    if (lastPos.current) map.current.setView(lastPos.current, Math.max(map.current.getZoom(), 16), { animate: false })
+    startWatch()
+  }
+  function toggleFollow() {
+    follow.current = !follow.current
+    setFollowing(follow.current)
+    if (follow.current) goMe()
+  }
+
   function start() { track.current = []; setKm(0); setRecording(true); startWatch() }
   function stop() {
     if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current)
@@ -323,8 +336,8 @@ export default function MapView({ focus, active, onClear, trails, onPick }) {
       )}
       <div className="panel">
         <div className="maptools">
-          <button onClick={startWatch}>📍 Me</button>
-          <button onClick={() => { follow.current = !follow.current; setFollowing(follow.current) }}>{following ? 'Following' : 'Free map'}</button>
+          <button onClick={goMe}>📍 Me</button>
+          <button onClick={toggleFollow}>{following ? 'Following me' : 'Follow me'}</button>
           <button onClick={recording ? stop : start}>{recording ? '■ Stop' : '● Record'}</button>
         </div>
         <p className="meta"><b>{msg}</b>{recording || km ? ` Recorded ${km.toFixed(2)} km.` : ''}</p>
